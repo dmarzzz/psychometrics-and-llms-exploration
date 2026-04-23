@@ -1,0 +1,7 @@
+rot1,rot2,factor,tucker_phi
+promax,varimax,F1,0.9654315703564973
+promax,varimax,F2,0.9536740880531033
+oblimin,promax,F1,0.9875800135462639
+oblimin,promax,F2,0.9979914199349016
+oblimin,varimax,F1,0.994394483427081
+oblimin,varimax,F2,0.9708166497850115

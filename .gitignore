@@ -1,0 +1,31 @@
+# LaTeX
+paper/*.aux
+paper/*.log
+paper/*.out
+paper/*.bbl
+paper/*.blg
+paper/*.toc
+paper/*.fls
+paper/*.fdb_latexmk
+paper/*.synctex.gz
+paper/main_v*.tex
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.env
+.env.local
+
+# Lean / Lake
+lean-formalization/.lake/
+lean-formalization/lake-manifest.json
+lean-formalization/lakefile.olean
+lean-formalization/build/
+
+# macOS
+.DS_Store
+
+# temp scraping artifacts
+/tmp/helmet_leads/

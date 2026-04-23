@@ -1,0 +1,17 @@
+model,estimator,corr,CFI,TLI,RMSEA,chi2,dof
+M1: 1-factor,MLW,Pearson,0.4552941329538118,0.40577541776779474,0.29676539737780144,7879.818688327461,275.0
+M1: 1-factor,DWLS,Pearson,,,,,
+M1: 1-factor,MLW,Spearman,,,,,
+M1: 1-factor,DWLS,Spearman,,,,,
+M2: 2-factor,MLW,Pearson,0.6064051775863097,0.5690567637806311,0.2527248738971533,5769.107437252463,274.0
+M2: 2-factor,DWLS,Pearson,,,,,
+M2: 2-factor,MLW,Spearman,,,,,
+M2: 2-factor,DWLS,Spearman,,,,,
+M3: 7-factor (declared),MLW,Pearson,0.7962851787242802,0.7593919433751342,0.1888395847783127,3098.1299674775078,254.0
+M3: 7-factor (declared),DWLS,Pearson,,,,,
+M3: 7-factor (declared),MLW,Spearman,,,,,
+M3: 7-factor (declared),DWLS,Spearman,,,,,
+M4: 3-factor (EFA-derived),MLW,Pearson,0.698758317900458,0.6677481447431522,0.2219073368931704,4477.734713592761,272.0
+M4: 3-factor (EFA-derived),DWLS,Pearson,,,,,
+M4: 3-factor (EFA-derived),MLW,Spearman,,,,,
+M4: 3-factor (EFA-derived),DWLS,Spearman,,,,,

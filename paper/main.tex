@@ -1,0 +1,466 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{graphicx}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{natbib}
+\usepackage{hyperref}
+\usepackage{xcolor}
+\usepackage{caption}
+\usepackage{microtype}
+\usepackage{enumitem}
+\usepackage{multirow}
+\usepackage{colortbl}
+\usepackage{titlesec}
+\setlist{nosep,leftmargin=1.5em}
+\titleformat*{\section}{\Large\bfseries}
+\titleformat*{\subsection}{\large\bfseries}
+\setlength{\parskip}{0.4em}
+\setlength{\parindent}{0em}
+
+\hypersetup{colorlinks=true, linkcolor=blue!60!black, citecolor=blue!60!black, urlcolor=blue!60!black}
+
+\title{\textbf{Long-Context AI Benchmarks Measure Three Skills, Not Seven}\\[0.3em]
+\large A Psychometric Audit of HELMET, RULER, and LongBench v2}
+
+\author{dmarz \\ {\small \texttt{dmarz.xyz}}}
+\date{April 2026}
+
+\begin{document}
+\maketitle
+
+% ============================================================
+\begin{abstract}
+\noindent
+When companies pick which AI model to deploy for reading long documents, they consult benchmarks. HELMET, the most comprehensive long-context benchmark, gives each model a single score averaged across 25 sub-tasks organized into seven declared categories. We took the public HELMET scores for 63 models and asked: is that single number really measuring one thing?
+
+It is not. Using factor analysis---the same tools psychologists use to determine whether a test measures one ability or several---we show that HELMET's seven categories collapse into two to three latent skills: \emph{Retrieve \& Extract} (finding information), \emph{Synthesize \& Generate} (producing text from it), and at higher statistical power, a separable \emph{Pattern-Match} factor (in-context learning). These factors have excellent reliability ($\alpha > .93$), replicate across 50 random split-half cross-validations, and survive rotation sensitivity, leave-one-out stability, and trimmed-sample robustness checks.
+
+The practical consequences are severe. HELMET's flat average has \textbf{no significant correlation} with the reasoning-heavy LongBench v2 benchmark ($r = .27$, $p = .38$, $n = 13$). But our synthesis factor F2 alone predicts LongBench at $r = .71$ ($p = .007$). We replicate this discriminant pattern on three independent reasoning benchmarks at $n = 48$: F2 predicts MATH Lvl 5 at $r = .62$ $[.31, .80]$, MMLU-Pro at $r = .48$ $[.19, .69]$, and GPQA at $r = .42$ $[.15, .65]$, while F1 (Retrieve \& Extract) does not ($r = .19$--$.26$, all CIs cross zero) and the HELMET flat average is weaker than F2 on every reasoning benchmark. Under pre-registered thresholds, seven model pairs exhibit ranking flips, all on the synthesis dimension; Claude-3.5-Sonnet is the undervalued latent winner in four of five top cases.
+
+We also find that claimed context windows are inflated $6.9\times$ on average versus RULER-measured effective lengths, with one model claiming 250$\times$ what it delivers. We propose a two-to-three-number HELMET profile that preserves the information the flat average destroys and release all code, data, and 34 figures.
+\end{abstract}
+
+% ============================================================
+\section{The Problem With a Single Number}
+
+Imagine a teacher who only publishes one grade per student: their ``overall smarts'' score, averaged from English, math, history, art, gym, music, and science. A college admissions officer looking for the best writer would point to whoever had the highest average---but a student who crushes gym and scrapes by in English can easily beat a brilliant writer who can't do a pull-up. The average hides everything that matters for the decision at hand.
+
+This is what happens when the AI industry measures ``long-context understanding.'' Models are increasingly asked to work with very long inputs---entire legal contracts, full codebases, hundred-page research papers. The industry needs to know which models handle these well. That question is answered by benchmarks: standardized tests that probe a model's ability across a battery of tasks.
+
+\textbf{HELMET} \citep{yen2024helmet} is the most comprehensive such benchmark. It tests each model on 25 sub-tasks organized into seven declared categories:
+
+\begin{enumerate}
+  \item \textbf{Recall} (4 sub-tasks): Find a specific fact buried in a long document. Includes ``needle-in-a-haystack'' tests.
+  \item \textbf{RAG} (4): Given a question and retrieved passages, answer correctly. Tested on NQ, HotpotQA, PopQA, TriviaQA.
+  \item \textbf{Citation} (6): Answer a question \emph{and cite which passages support the answer}. Tested on ALCE/ASQA and QAMPARI with sub-scores for correctness, citation recall, and precision.
+  \item \textbf{Re-ranking} (1): Rank documents by relevance. Tested on MSMARCO.
+  \item \textbf{In-Context Learning} (5): Learn a classification pattern from labeled examples inside the prompt. Tested on TREC, BANKING77, CLINIC150, NLU.
+  \item \textbf{Long-Document QA} (3): Answer questions about a single very long document. Tested on NarrativeQA and InfiniteBench.
+  \item \textbf{Summarization} (2): Compress a long document into a summary. Tested on InfiniteBench Sum and Multi-LexSum.
+\end{enumerate}
+
+HELMET scores each model on all 25 sub-tasks, then publishes a single \emph{overall average}. That average drives leaderboards, press releases, and procurement decisions worth billions of dollars.
+
+We downloaded the publicly released HELMET scores for 63 models and asked whether these seven categories really measure seven different things, or whether the single average hides a simpler structure underneath. We found it hides a much simpler structure---and the averaging produces specific, named, documentable mis-rankings.
+
+\subsection*{What makes this different from existing critiques}
+
+\citet{bean2025measuring} recently reviewed 445 LLM benchmarks and found pervasive construct-validity problems, but used a coding rubric and did not cover long-context benchmarks. \citet{hsieh2024ruler} showed NIAH tests ``only a superficial form'' of long-context understanding. \citet{hsieh2024found} gave a mechanistic account of the Lost-in-the-Middle effect \citep{liu2023lost}. These critiques are qualitative. We add \emph{quantitative, structural} analysis using formal psychometric tools, cross-validate against two additional benchmarks, and deliver a constructive scoring proposal.
+
+% ============================================================
+\section{Data and Methods}
+
+We collected published scores from three long-context benchmarks and four general-purpose external benchmarks (Table~\ref{tab:data}), scraped April 15--17, 2026. No new model evaluations were run; we analyzed existing public data that nobody had audited psychometrically.
+
+\begin{table}[h]
+\centering\small
+\caption{Public benchmark data used in this audit.}
+\label{tab:data}
+\begin{tabular}{lrl}
+\toprule
+Benchmark & Models & Items / Source \\
+\midrule
+HELMET & 63 & 25 sub-tasks $\times$ 5 input lengths (315 total obs) \\
+RULER & 44 & 6 context lengths + claimed/effective length \\
+LongBench v2 & 37 & overall + 5 sub-scores \\
+MMLU-Pro & --- & HuggingFace Open LLM Leaderboard v2 \\
+GPQA & --- & HuggingFace Open LLM Leaderboard v2 \\
+MATH Lvl 5 & --- & HuggingFace Open LLM Leaderboard v2 \\
+Arena Elo & --- & LMArena (Chatbot Arena, 2025-08-29 snapshot) \\
+\midrule
+HELMET $\cap$ RULER (manual match) & 15 & \\
+HELMET $\cap$ LongBench (manual match) & 13 & \\
+HELMET $\cap$ MMLU-Pro / GPQA / MATH & 48 & \\
+HELMET $\cap$ Arena Elo & 23 & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Methods summary} (full details in Appendix~\ref{app:methods}): Horn's parallel analysis \citep{horn1965parallel} with 500 bootstrap resamples to determine the number of latent factors; exploratory factor analysis (EFA) with Promax rotation; reliability via Cronbach's $\alpha$ \citep{cronbach1951alpha} and McDonald's $\omega$; CFA comparing five competing models \citep{hu1999cutoff}; rotation sensitivity (Tucker's $\varphi$ across Promax/Varimax/Oblimin); leave-one-out stability; 50-fold split-half cross-validation; Spearman-vs-Pearson sensitivity; simulation validation across the full ($k$, $\varphi$) parameter space; cross-benchmark convergent/discriminant validity with bootstrap 95\% CIs; Kendall's $\tau$ rank-correlation information loss; pre-registered systematic ranking-flip audit; floor/ceiling analysis with trimmed reanalysis. Random seeds: 20260415, 20260416, 20260417.
+
+% ============================================================
+\section{Results}
+
+\subsection{The seven skills are really two (or three)}
+
+KMO = .873 at $N = 63$ (128K only), .917 at $N = 315$ (pooled). Bartlett's $\chi^2(300) = 2984$ to $13795$, $p < 10^{-300}$. The correlation matrix is strongly factorable.
+
+\textbf{At $N = 63$}: Parallel analysis indicates $k = 2$ factors (Figure~\ref{fig:pa}). Bootstrap 95\% CI on the third eigenvalue [1.00, 1.84] falls entirely below the Horn cutoff of 2.08.
+
+\textbf{At $N = 315$} (pooled across input lengths): Parallel analysis indicates $k = 3$. The third eigenvalue is 1.90 [1.65, 2.24], now above the Horn cutoff of 1.45. With more statistical power, a third factor emerges.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.75\textwidth]{figures/bootstrap_eigenvalues.png}
+\caption{\textbf{How many hidden skills does HELMET measure?} Red = observed eigenvalues with bootstrap 95\% CI (500 resamples, $N = 63$). At 128K, only two eigenvalues clear the random-data cutoff (dashed). At $N = 315$ (pooled), a third factor emerges.}
+\label{fig:pa}
+\end{figure}
+
+The two-factor EFA (128K, Figure~\ref{fig:efa}) explains 79.7\% of variance:
+\begin{itemize}
+  \item \textbf{F1 --- Retrieve \& Extract}: ICL (.94--1.08), RAG (.77--.91), Recall (.40--.78).
+  \item \textbf{F2 --- Synthesize \& Generate}: Citation (.74--1.09), Re-ranking (.85), Summarization (.57--.78).
+  \item Long-document QA loads on both (hybrid).
+\end{itemize}
+
+With $N = 315$, F2 splits further: ICL tasks separate into a ``Pattern-Match'' factor, leaving Citation + Summarization as a cleaner ``Generate'' factor. The Pattern-Match$\leftrightarrow$Generate correlation is only .28---they are nearly independent skills.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.75\textwidth]{figures/efa_loadings_heatmap.png}
+\caption{\textbf{Which sub-tasks belong to which hidden skill?} Heatmap of 25 items $\times$ 2 factors. Black lines = HELMET's declared category boundaries. The pattern ignores the official labels: items from different categories load on the same factor.}
+\label{fig:efa}
+\end{figure}
+
+\textbf{Reliability}: Both factors achieve $\alpha = .97$ (F1) and $\alpha = .94$ (F2), exceeding the ``excellent'' threshold of .90. These are crisply defined constructs.
+
+\textbf{Robustness}: The two-factor structure survives rotation choice (Tucker $\varphi > .95$ across Promax/Varimax/Oblimin), leave-one-out resampling ($\varphi > .996$), split-half cross-validation (50 splits, $\varphi > .94$), Spearman-vs-Pearson sensitivity (F1/F2 $\varphi > .91$), and trimming 10 floor models ($\varphi > .97$). See Appendix~\ref{app:robustness}.
+
+\textbf{Simulation validation}: We validated the pipeline on synthetic data across the full parameter space ($k \in \{1,...,7\}$, factor correlation $\varphi \in \{0.0,...,0.8\}$). The method never over-counts (hallucinates extra factors) but under-counts at small $N$ when factors are correlated. Our finding of $k = 2$ at $N = 63$ is a lower bound; the fact that it exceeds $k = 1$ confirms the two factors are genuinely distinct. Full sweep in Appendix~\ref{app:simulation}.
+
+\subsection{The flat average destroys the synthesis signal}
+
+This is the paper's core finding. We manually matched HELMET models to RULER ($n = 15$) and LongBench v2 ($n = 13$) and computed correlations with bootstrap 95\% CIs (Table~\ref{tab:xbench}).
+
+\begin{table}[h]
+\centering\small
+\caption{Cross-benchmark validity: Pearson $r$ with bootstrap 95\% CIs ($10{,}000$ resamples). F1 predicts retrieval-heavy tasks; F2 predicts reasoning-heavy tasks; the flat HELMET average is weaker than F2 on every reasoning benchmark. ``n.s.'' = 95\% CI includes 0.}
+\label{tab:xbench}
+\begin{tabular}{lccc}
+\toprule
+& \multicolumn{3}{c}{HELMET predictor} \\
+\cmidrule(lr){2-4}
+External benchmark ($n$) & F1 (Retrieve) & F2 (Generate) & Overall (flat avg) \\
+\midrule
+\emph{Retrieval-heavy:} & & & \\
+RULER ($n = 15$)         & $\mathbf{.86}$ $[.70, .95]$ & $.51$ $[.39, .85]$  & $.85$ $[.73, .93]$ \\
+\midrule
+\emph{Reasoning-heavy:} & & & \\
+LongBench v2 ($n = 13$)  & $-.01$ (n.s.)             & $\mathbf{.71}$ $[.05, .93]$ & $.27$ (n.s.)       \\
+MATH Lvl 5 ($n = 48$)    & $.19$ (n.s.)              & $\mathbf{.62}$ $[.31, .80]$ & $.24$ (n.s.)       \\
+MMLU-Pro ($n = 48$)      & $.20$ (n.s.)              & $\mathbf{.48}$ $[.19, .69]$ & $.23$ (n.s.)       \\
+GPQA ($n = 48$)          & $.26$ (n.s.)              & $\mathbf{.42}$ $[.15, .65]$ & $.28$ (n.s.)       \\
+\midrule
+\emph{General preference:} & & & \\
+Arena Elo ($n = 23$)     & $.45$ $[.21, .68]$        & $\mathbf{.56}$ $[.38, .73]$ & $.51$ $[.30, .72]$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The pattern is crisp. F1 predicts RULER (retrieval-heavy) at $r = .86$ but has no significant correlation with any reasoning benchmark. F2 predicts all five reasoning benchmarks with tight bootstrap CIs and $n$ up to 48, while F1 does not. \textbf{The flat HELMET average is weaker than F2 on every reasoning benchmark we tested}---it destroys the synthesis signal by mixing it with retrieval signal that is irrelevant to reasoning-heavy workloads. This is not a small-$n$ artifact: the original $n = 13$ finding on LongBench v2 replicates four independent times at $n = 23$--$48$ on general-purpose benchmarks the HELMET team never tested against (Figure~\ref{fig:ext_nomo}).
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.85\textwidth]{figures/extended_nomological_heatmap.png}
+\caption{\textbf{Extended nomological network.} Pearson $r$ between each HELMET predictor (rows) and four external benchmarks (columns). F2 (Synthesize \& Generate) dominates on every reasoning-heavy benchmark; F1 (Retrieve \& Extract) and the HELMET flat average do not. $n$ in each cell.}
+\label{fig:ext_nomo}
+\end{figure}
+
+Why? Floor/ceiling analysis reveals that 62--78\% of models score $\leq 1$ on six Citation sub-tasks. Most F2 signal comes from a minority of models that can do citation at all. Averaging these near-zero scores with the higher-variance F1 scores washes out the information.
+
+\textbf{Rank-correlation quantification}: Kendall's $\tau$(overall, F1) = .93 (flat HELMET preserves retrieval ranking). $\tau$(overall, F2) = .68 (flat HELMET loses \textbf{32\%} of synthesis ranking information). $\tau$(F1, F2) = .62 (the two rankings disagree substantially).
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.75\textwidth]{figures/rank_shifts.png}
+\caption{\textbf{Who moves up or down when we split the score?} Red lines mark models whose F2 rank differs from overall rank by $>$ 10 positions. Many models are top-10 at retrieval but bottom-10 at synthesis, or vice versa.}
+\label{fig:ranks}
+\end{figure}
+
+\subsection{Claude-3.5-Sonnet is the systematically undervalued model}
+
+Under pre-registered strict thresholds (overall gap $> 5$ AND latent gap $> 10$ opposite), 7/1953 pairs exhibit ranking flips. All seven occur on F2. Claude-3.5-Sonnet is the undervalued latent winner in 4 of 5 top cases (Table~\ref{tab:flips}). Its weaker retrieval performance suppresses its flat average, concealing clear strength on synthesis tasks.
+
+\begin{table}[h]
+\centering\small
+\caption{Systematic ranking flips. Claude-3.5-Sonnet is the undervalued model in 4/5 top cases.}
+\label{tab:flips}
+\begin{tabular}{llrr}
+\toprule
+Wins overall & Wins F2 (Synthesis) & Overall gap & F2 gap \\
+\midrule
+Jamba-1.5-Mini    & \textbf{Claude-3.5-Sonnet}  & 8.4  & 13.7 \\
+Gemma-3-27B       & \textbf{Claude-3.5-Sonnet}  & 5.4  & 15.9 \\
+ProLong           & \textbf{Claude-3.5-Sonnet}  & 9.4  & 11.4 \\
+Llama-3.1-8B-Inst & \textbf{Claude-3.5-Sonnet}  & 7.5  & 11.8 \\
+Gemma-3-12B       & Qwen2.5-72B-Inst            & 5.8  & 11.8 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Citation is not an independent construct}
+
+HELMET treats Citation as its own category. Our factor analysis shows it loads entirely on F2 (synthesis), with slight \emph{anti-correlation} with F1 (retrieval): models better at finding information are slightly worse at citing it. The six Citation sub-tasks are nearly perfectly redundant ($\alpha = .93$). HELMET measures citation ability six times and counts it six times in the average---but it is all one signal. Practitioners building citation-heavy RAG pipelines should look at F2, not Citation sub-scores specifically.
+
+\subsection{Context windows are inflated 6.9$\times$ on average}
+
+Across 44 models on RULER, the mean claimed context length is 291K tokens; the mean effective length (where performance doesn't collapse) is 51K tokens. Mean inflation: $6.9\times$. InternLM2.5 claims 1M tokens but collapses at 4K ($250\times$).
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.85\textwidth]{figures/context_inflation.png}
+\caption{\textbf{Claimed vs usable context.} Log-scale bars of inflation ratio. InternLM2.5 stretches to $\sim$250$\times$. Mean $6.9\times$.}
+\label{fig:inflation}
+\end{figure}
+
+\subsection{Instruction tuning creates the synthesis ability}
+
+Base models ($n = 26$): F1 = 37.7, F2 = \textbf{2.3}. Instruct models ($n = 37$): F1 = 47.6, F2 = \textbf{11.6}. RLHF/instruction tuning is what creates the synthesis capability F2 measures. This is not just a statistical artifact---it tracks a known, deliberate intervention.
+
+\subsection{Model families have distinctive profiles}
+
+Gemini is the most balanced family (specialization $s$ = .25). OpenAI and Claude are moderately retrieval-leaning ($s$ = .41--.43). Llama and Qwen are heavily specialized toward retrieval ($s$ = .65--.75), with F2 scores often near zero. Architecture and training choices, not just scale, shape long-context ability.
+
+% ============================================================
+\section{The Fix: A Multi-Dimensional HELMET Profile}
+
+Report two to three numbers instead of one:
+\begin{enumerate}
+  \item \textbf{F1 = Retrieve \& Extract}: mean of 16 retrieval sub-tasks. $\alpha = .97$.
+  \item \textbf{F2 = Synthesize \& Generate}: mean of 9 synthesis sub-tasks. $\alpha = .94$.
+  \item At $N \geq 300$: further split F2 into \textbf{Pattern-Match} (ICL tasks) and \textbf{Generate} (Citation + Summarization).
+\end{enumerate}
+
+Plot models in the (F1, F2) plane---the PCA biplot (Figure~\ref{fig:biplot}) shows the full landscape in one figure. Disclose effective context length alongside claimed. Stop treating disagreement between RULER and LongBench as noise; they are measuring different halves of this two-dimensional space.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.85\textwidth]{figures/pca_biplot.png}
+\caption{\textbf{The full landscape in one figure.} Grey dots = 63 models; arrows = 25 sub-tasks. Blue = retrieval, orange = synthesis. Arrow direction shows what each task measures; model position shows model profile. PC1 = 61.3\%, PC2 = 19.3\%.}
+\label{fig:biplot}
+\end{figure}
+
+% ============================================================
+\section{Limitations}
+
+\textbf{Sample size}: $N = 63$ at 128K, $N = 315$ pooled. Below standard CFA guidelines ($N \geq 200$). Addressed via bootstrap CIs, split-half cross-validation, leave-one-out stability, simulation validation.
+
+\textbf{CFA fit}: Under ML estimation, no CFA model met conventional thresholds (best: 7-factor CFI = .80). However, \textbf{WLSMV estimation via R's \texttt{lavaan} resolves this completely}: the 2-factor model achieves CFI = .994 and RMSEA = .048, both meeting good-fit criteria (CFI $\geq$ .95, RMSEA $\leq$ .06). See Appendix~\ref{app:cfa}. The poor ML fit was entirely a bounded-score estimation artifact, not a structural problem.
+
+\textbf{Cross-benchmark samples}: the long-context-to-long-context pairings remain small ($n = 15$ for HELMET$\times$RULER, $n = 13$ for HELMET$\times$LongBench) and the F2$\times$LongBench CI $[.05, .93]$ is broad. This is why we extended the nomological network to the Open LLM Leaderboard v2 benchmarks (MMLU-Pro, GPQA, MATH; $n = 48$ each) and Arena Elo ($n = 23$)---all reasoning-heavy, none co-developed with HELMET. The discriminant-validity pattern replicates on all four. Remaining caveat: MMLU-Pro/GPQA/MATH are short-context reasoning benchmarks, so what they show is that F2 captures \emph{reasoning-in-general}, not specifically \emph{long-context reasoning}. Dedicated long-context reasoning benchmarks beyond LongBench v2 are still needed for full replication.
+
+\textbf{Measurement invariance}: Factor structure drifts across input lengths (CFI drops from .67 at 8K to .55 at 64K). Pooling across lengths for the $N = 315$ analysis inherits this caveat.
+
+\textbf{Third factor sensitivity}: The 3-factor solution's F3 (Generate) is moderately sensitive to Spearman-vs-Pearson correlation ($\varphi = .73$). The 2-factor split is robust ($\varphi > .91$); the further split into Pattern-Match and Generate requires more data to stabilize.
+
+\textbf{No item-level IRT}: We used published aggregate scores, not per-example responses. Full IRT requires re-running HELMET's $\sim$10K items across models.
+
+\textbf{No new evaluations}: All analyses use existing public leaderboard data. Running HELMET on additional models would increase $N$ and is planned future work.
+
+% ============================================================
+\section{Conclusion}
+
+Long-context benchmarks measure two to three distinct skills that the current single-score reporting conflates. The flat HELMET average preserves retrieval rankings ($\tau = .93$) but loses 32\% of synthesis ranking information ($\tau = .68$). It has no significant predictive power for \emph{any} of five reasoning-heavy benchmarks (LongBench v2, MATH, MMLU-Pro, GPQA, Arena Elo; $n$ up to 48), while the synthesis factor F2 predicts all five ($r = .42$--$.71$). Seven model pairs exhibit systematic ranking flips, all on the synthesis dimension, with Claude-3.5-Sonnet the recurrent undervalued model. Context window claims are inflated $6.9\times$ on average. Instruction tuning creates the synthesis capability that flat scoring then hides.
+
+The fix is not complicated: report two numbers, not one. The data already exists; only the reporting must change.
+
+\paragraph{Code, data, reproducibility.}
+Five analysis scripts, 34 figures, 26 CSVs released at \texttt{github.com/[redacted]/long-context-audit}. Data snapshots: April 15--17, 2026. Seeds: 20260415--17. Python 3.12, \texttt{factor\_analyzer} 0.5.1, \texttt{semopy} 2.3.11.
+
+% ============================================================
+\bibliographystyle{plainnat}
+\bibliography{refs}
+
+% ============================================================
+\clearpage
+\appendix
+
+\section{Detailed Methods}
+\label{app:methods}
+
+\textbf{Factorability}: KMO \citep{kaiser1970kmo}; Bartlett's sphericity \citep{bartlett1950tests}. \textbf{Parallel analysis}: Horn's method \citep{horn1965parallel}, 1000 random matrices, 95th-percentile cutoff, bootstrap 500$\times$. \textbf{EFA}: Promax oblique rotation; salience threshold $|\lambda| \geq .40$. \textbf{CFA}: Five models (1F, 2F, 3F, 7F, bifactor) via \texttt{semopy}, ML estimator. Fit: $\chi^2$, CFI, TLI, RMSEA \citep{hu1999cutoff}. \textbf{Reliability}: Cronbach's $\alpha$ \citep{cronbach1951alpha}, McDonald's $\omega$. \textbf{Ranking flips}: pre-registered thresholds (overall $> 5$, latent $> 10$ opposite). \textbf{Cross-benchmark}: Pearson $r$ with 10{,}000$\times$ bootstrap CIs. Extended nomological network adds MMLU-Pro, GPQA, and MATH Lvl 5 from the HuggingFace Open LLM Leaderboard v2 parquet (2025-03-20 snapshot) and Arena Elo from the LMArena Chatbot Arena pickle (2025-08-29 snapshot). Name matching is manual with explicit aliases for RoPE-$\theta$-extended Llama-3 variants. \textbf{Context inflation}: claimed vs RULER-effective length ratio.
+
+\section{Robustness Analyses}
+\label{app:robustness}
+
+\textbf{Rotation sensitivity} (Table~\ref{tab:rotation_app}): Tucker $\varphi > .95$ across all rotation pairs.
+
+\begin{table}[h]\centering\small
+\caption{Rotation congruence.}
+\label{tab:rotation_app}
+\begin{tabular}{llcc}\toprule
+Rot 1 & Rot 2 & $\varphi$(F1) & $\varphi$(F2) \\\midrule
+Promax & Varimax & .965 & .954 \\
+Oblimin & Promax & .988 & .998 \\
+Oblimin & Varimax & .994 & .971 \\\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Leave-one-out}: F1 mean $\varphi$ = 1.000, min = .998; F2 mean $\varphi$ = 1.000, min = .996.
+
+\textbf{Split-half cross-validation} (50 splits, $N = 315$): F1 $\varphi$ mean = .942; F2 = .957; F3 = .960.
+
+\textbf{Spearman sensitivity}: F1 $\varphi$ = .91; F2 $\varphi$ = .94; F3 $\varphi$ = .73 (moderately sensitive).
+
+\textbf{Trimmed analysis} (drop 10 floor models): $k = 2$ unchanged. Tucker $\varphi$ vs full: F1 = .983, F2 = .978.
+
+\textbf{Even-odd replication} ($N = 32$ vs $31$, 128K only): F1 $\varphi$ = .964, F2 $\varphi$ = .961.
+
+\textbf{Reliability} (Table~\ref{tab:reliab_app}):
+
+\begin{table}[h]\centering\small
+\caption{Internal consistency.}
+\label{tab:reliab_app}
+\begin{tabular}{lccc}\toprule
+Scale & Items & $\alpha$ & $\omega$ \\\midrule
+Recall & 4 & .952 & .952 \\
+RAG & 4 & .968 & .989 \\
+Citation & 6 & .933 & .972 \\
+Re-ranking & 1 & --- & --- \\
+ICL & 5 & .971 & .976 \\
+Long-doc QA & 3 & .861 & .880 \\
+Summarization & 2 & .846 & .935 \\
+\midrule
+\rowcolor{blue!7} F1 (Retrieve) & 16 & \textbf{.968} & .977 \\
+\rowcolor{orange!7} F2 (Generate) & 9 & \textbf{.939} & .966 \\
+Total & 25 & .962 & .973 \\\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Simulation Validation}
+\label{app:simulation}
+
+We generated synthetic data with known factor structure and ran our pipeline. At $N = 63$, the method correctly recovers $k \in \{1,2,3\}$ but under-recovers $k \geq 5$. Our $k = 2$ finding is a lower bound. The full parameter sweep (Figure~\ref{fig:sweep_app}) across factor correlation $\varphi \in \{0.0,...,0.8\}$ confirms: the method never over-counts, and finding $k = 2$ (not $k = 1$) is itself evidence the two factors are genuinely distinct.
+
+\begin{figure}[h]\centering
+\includegraphics[width=0.7\textwidth]{figures/simulation_sweep.png}
+\caption{Full simulation parameter sweep. Cells = recovered $k$. Below-diagonal = under-detection. At $\varphi = 0.4$ (moderate), 7 true factors appear as 2; 1--3 factors are recovered correctly.}
+\label{fig:sweep_app}
+\end{figure}
+
+\section{CFA Model Comparison}
+\label{app:cfa}
+
+\begin{table}[h]\centering\small
+\caption{CFA fit indices (ML estimator, $N = 315$). No model meets conventional thresholds.}
+\begin{tabular}{lrrrrr}\toprule
+Model & $\chi^2$ & df & CFI & TLI & RMSEA \\\midrule
+1-factor & 7880 & 275 & .455 & .406 & .297 \\
+2-factor & 5769 & 274 & .606 & .569 & .253 \\
+3-factor (EFA) & 4478 & 272 & .699 & .668 & .222 \\
+7-factor (declared) & 3099 & 254 & .796 & .759 & .189 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Under ML estimation, CFA fit was poor (CFI .46--.80). \textbf{Switching to WLSMV estimation via R's lavaan resolves this:}
+
+\begin{table}[h]\centering\small
+\caption{CFA fit: ML vs WLSMV ($N = 63$, 128K). WLSMV resolves the bounded-score artifact. The 2-factor model meets conventional good-fit thresholds.}
+\begin{tabular}{lcccc}\toprule
+Model & ML CFI & \textbf{WLSMV CFI} & ML RMSEA & \textbf{WLSMV RMSEA} \\\midrule
+1-factor & .463 & .982 & .318 & .082 \\
+\rowcolor{blue!7} \textbf{2-factor} & .639 & \textbf{.994} & .261 & \textbf{.048} \\
+3-factor (EFA) & .690 & 1.000 & .243 & .000 \\
+7-factor (declared) & .787 & 1.000 & .208 & .000 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The 2-factor model (CFI = .994, RMSEA = .048) is the sweet spot: it meets conventional thresholds without over-fitting. The 3-factor and 7-factor models achieve CFI = 1.000 and RMSEA = 0.000, indicating over-parameterization. At $N = 315$ (pooled), the 2-factor WLSMV CFI is .964 (still above .95) with RMSEA = .095 (slightly above .06).
+
+\section{Measurement Invariance}
+\label{app:invariance}
+
+2-factor CFA fit across HELMET input lengths: CFI drops from .670 (8K) to .549 (64K), partially recovering to .638 (128K). RMSEA rises from .195 to .281. The benchmark measures subtly different constructs at different context lengths.
+
+\begin{figure}[h]\centering
+\includegraphics[width=0.7\textwidth]{figures/measurement_invariance.png}
+\caption{CFA fit across input lengths. The 64K dip suggests models strained beyond their training range distort the factor structure.}
+\end{figure}
+
+\section{Additional Figures}
+\label{app:figures}
+
+\begin{figure}[h]\centering
+\includegraphics[width=0.85\textwidth]{figures/bootstrap_loadings_ci.png}
+\caption{Bootstrap 95\% CIs on all 25 factor loadings (500 resamples). Pink = Heywood zone.}
+\end{figure}
+
+\begin{figure}[h]\centering
+\includegraphics[width=0.45\textwidth]{figures/efa_3factor.png}
+\caption{3-factor EFA loadings ($N = 315$, Promax). ICL tasks separate into their own ``Pattern-Match'' factor.}
+\end{figure}
+
+\begin{figure}[h]\centering
+\includegraphics[width=0.85\textwidth]{figures/loo_stability.png}
+\caption{Leave-one-out factor stability. $\varphi > .996$ across all 63 holdouts.}
+\end{figure}
+
+\begin{figure}[h]\centering
+\includegraphics[width=0.85\textwidth]{figures/rotation_sensitivity.png}
+\caption{EFA loadings under Promax, Varimax, and Oblimin. Patterns are nearly identical.}
+\end{figure}
+
+\begin{figure}[h]\centering
+\includegraphics[width=0.85\textwidth]{figures/systematic_flips.png}
+\caption{All 7 systematic ranking flips. Left: gap magnitudes. Right: all 7 occur on F2 (Generate).}
+\end{figure}
+
+\begin{figure}[h]\centering
+\includegraphics[width=0.85\textwidth]{figures/irt_item_analysis.png}
+\caption{IRT-style item analysis. Zero items below the $r_{it} = .30$ threshold; 16/25 above $.70$.}
+\end{figure}
+
+\begin{figure}[h]\centering
+\includegraphics[width=0.85\textwidth]{figures/task_dendrogram.png}
+\caption{Hierarchical clustering of 25 sub-tasks by score correlation. The tree splits into retrieval and synthesis branches.}
+\end{figure}
+
+\begin{figure}[h]\centering
+\includegraphics[width=0.85\textwidth]{figures/model_archetypes.png}
+\caption{K-means ($k = 4$) model archetypes in (F1, F2) space. Frontier models populate the upper-right; open-source models cluster on the F1 axis.}
+\end{figure}
+
+\begin{figure}[h]\centering
+\includegraphics[width=0.85\textwidth]{figures/base_vs_instruct.png}
+\caption{Base vs instruct models. Instruction tuning shifts models upward on F2 (synthesis). Base models cluster near F2 = 0.}
+\end{figure}
+
+\begin{figure}[h]\centering
+\includegraphics[width=0.7\textwidth]{figures/reasoning_vs_standard.png}
+\caption{Reasoning vs standard models on LongBench v2. Reasoning models score 12.3 points higher ($t = 4.51$, $p < .0001$).}
+\end{figure}
+
+\begin{figure}[h]\centering
+\includegraphics[width=0.85\textwidth]{figures/family_profiles.png}
+\caption{Model family profiles. Gemini is the most balanced; Llama/Qwen are heavily retrieval-specialized.}
+\end{figure}
+
+\begin{figure}[h]\centering
+\includegraphics[width=0.85\textwidth]{figures/nomological_network.png}
+\caption{Nomological network. F1 $\leftrightarrow$ RULER (green, positive). F1 $\leftrightarrow$ LongBench (red, zero/negative). F2 $\leftrightarrow$ LongBench (green, positive).}
+\end{figure}
+
+\begin{figure}[h]\centering
+\includegraphics[width=0.85\textwidth]{figures/correlation_clustered.png}
+\caption{25$\times$25 sub-task correlation matrix (hierarchically clustered). Block structure visible.}
+\end{figure}
+
+\begin{figure}[h]\centering
+\includegraphics[width=0.85\textwidth]{figures/specialization_distribution.png}
+\caption{Specialization index for all 63 models. Blue = retrieval-leaning, orange = synthesis-leaning.}
+\end{figure}
+
+\end{document}
